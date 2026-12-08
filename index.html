@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ko'pyoqlarda Ichki Kesim Yasash — 3D Geometriya Studiyasi</title>
+    <!-- Three.js va OrbitControls CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --bg-panel: #1e293b;
+            --bg-card: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --section-color: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --border: #475569;
+        }
+
+        body.board-mode {
+            --bg-main: #f1f5f9;
+            --bg-panel: #ffffff;
+            --bg-card: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --section-color: #ea580c;
+            --border: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Yuqori sarlavha paneli */
+        header {
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent), var(--section-color));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 18px;
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+
+        .subtitle {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        /* Asosiy ishchi maydon */
+        .workspace {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 58px);
+            overflow: hidden;
+        }
+
+        /* Chap boshqaruv paneli */
+        .sidebar-left {
+            width: 310px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+            z-index: 5;
+        }
+
+        /* Markaziy 3D sahna */
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+            cursor: crosshair;
+        }
+
+        body.board-mode .canvas-container {
+            background: radial-gradient(circle at center, #ffffff 0%, #cbd5e1 100%);
+        }
+
+        #three-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* O'ng tushuntirish va qoidalar paneli */
+        .sidebar-right {
+            width: 370px;
+            background-color: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+            z-index: 5;
+        }
+
+        .panel-section {
+            background-color: var(--bg-card);
+            border-radius: 10px;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Tugmalar va selectlar */
+        select, button {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        select {
+            background-color: var(--bg-panel);
+            color: var(--text-primary);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            color: #ffffff;
+            border: none;
+            font-size: 1rem;
+            padding: 12px;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.5);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background-color: var(--bg-panel);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .btn-danger {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border-color: rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-danger:hover {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-small {
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            width: auto;
+        }
+
+        /* Nuqtalar ro'yxati */
+        .points-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .point-badge {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: var(--bg-panel);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border-left: 4px solid var(--border);
+            font-size: 0.88rem;
+        }
+
+        .point-badge.active {
+            border-left-color: var(--success);
+        }
+
+        .point-badge.next {
+            border-left-color: var(--section-color);
+            animation: pulseBorder 1.5s infinite;
+        }
+
+        @keyframes pulseBorder {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+
+        /* Preset tugmalar */
+        .preset-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        /* Bosqichma-bosqich slayder va qadamlar */
+        .step-controls {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .step-box {
+            background-color: var(--bg-panel);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border-left: 3px solid var(--accent);
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+
+        .step-box.highlight {
+            border-left-color: var(--section-color);
+            background-color: rgba(245, 158, 11, 0.12);
+        }
+
+        .step-box strong {
+            color: var(--section-color);
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .rule-card {
+            background-color: rgba(59, 130, 246, 0.12);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.84rem;
+            line-height: 1.45;
+        }
+
+        .rule-card h4 {
+            color: #60a5fa;
+            margin-bottom: 5px;
+            font-size: 0.88rem;
+        }
+
+        body.board-mode .rule-card h4 {
+            color: #1d4ed8;
+        }
+
+        /* Sahna ustidagi suzuvchi ko'rsatmalar */
+        .hud-top {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(15, 23, 42, 0.85);
+            color: #f8fafc;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border: 1px solid rgba(255,255,255,0.15);
+            pointer-events: none;
+            backdrop-filter: blur(6px);
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .hud-bottom {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .legend {
+            background-color: rgba(15, 23, 42, 0.85);
+            color: #f8fafc;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            display: flex;
+            gap: 14px;
+            pointer-events: auto;
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .view-buttons {
+            display: flex;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        /* 3D teglar (HTML overlay) */
+        .label-3d {
+            position: absolute;
+            background: rgba(15, 23, 42, 0.85);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            border: 1px solid rgba(255,255,255,0.25);
+        }
+
+        .label-3d.user-pt {
+            background: #ea580c;
+            border-color: #fef08a;
+            font-size: 13px;
+            z-index: 4;
+        }
+
+        .label-3d.aux-pt {
+            background: #0284c7;
+            border-color: #bae6fd;
+            font-size: 11px;
+        }
+
+        /* Kichik ekranlar va planshetlar uchun moslashuv */
+        @media (max-width: 1050px) {
+            .workspace {
+                flex-direction: column;
+                overflow-y: auto;
+                height: auto;
+            }
+            body {
+                overflow-y: auto;
+                height: auto;
+            }
+            .sidebar-left, .sidebar-right {
+                width: 100%;
+                border: none;
+            }
+            .canvas-container {
+                height: 55vh;
+                min-height: 380px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo-area">
+        <div class="logo-icon">3D</div>
+        <div>
+            <h1>Ko'pyoqlarda Ichki Kesim Studiyasi</h1>
+            <div class="subtitle">Kompyuter va elektron doskalar uchun interaktiv stereometriya muhiti</div>
+        </div>
+    </div>
+    <div class="header-controls">
+        <button class="btn-secondary btn-small" id="btn-toggle-lines" onclick="toggleConstructionLines()">Yordamchi chiziqlar: YOQILGAN</button>
+        <button class="btn-secondary btn-small" id="btn-board-mode" onclick="toggleBoardMode()">☀️ Doska rejimi</button>
+    </div>
+</header>
+
+<div class="workspace">
+    <!-- Chap panel: Shakl va Nuqtalar -->
+    <div class="sidebar-left">
+        <div class="panel-section">
+            <div class="section-title">1. Ko'pyoq turini tanlang</div>
+            <select id="polyhedron-select" onchange="changePolyhedron()">
+                <option value="cube">Kub (ABCDA₁B₁C₁D₁)</option>
+                <option value="prism4">To'rtburchakli prizma (Parallelepiped)</option>
+                <option value="prism3">Uchburchakli muntazam prizma (ABCA₁B₁C₁)</option>
+                <option value="pyramid4">To'rtburchakli muntazam piramida (SABCD)</option>
+                <option value="pyramid3">Uchburchakli piramida — Tetraedr (SABC)</option>
+            </select>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">
+                <span>2. Kesim nuqtalari (3 ta)</span>
+                <span id="pt-counter" style="color: var(--section-color);">0 / 3</span>
+            </div>
+            <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 8px;">
+                Chizmadagi qirralar ustiga bosing (qirra uchi va o'rtasiga avtomatik tortiladi):
+            </p>
+            <div class="points-list" id="points-list">
+                <div class="point-badge next" id="badge-0"><span><b>M</b> nuqta:</span> <span id="pt-desc-0">Tanlanmagan...</span></div>
+                <div class="point-badge" id="badge-1"><span><b>N</b> nuqta:</span> <span id="pt-desc-1">Kutilmoqda...</span></div>
+                <div class="point-badge" id="badge-2"><span><b>P</b> nuqta:</span> <span id="pt-desc-2">Kutilmoqda...</span></div>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 10px;">
+                <button class="btn-secondary btn-small" style="flex:1" onclick="undoPoint()">↩ Oxirgisini o'chirish</button>
+                <button class="btn-danger btn-small" style="flex:1" onclick="resetPoints()">🗑 Tozalash</button>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">3. Kesimni hosil qilish</div>
+            <button class="btn-primary" id="btn-create-section" disabled onclick="buildSection()">
+                ✨ Kesimni yaratish
+            </button>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Tayyor misollar (Tezkor sinov)</div>
+            <div class="preset-grid">
+                <button class="btn-secondary btn-small" onclick="loadPreset('diagonal')">Diagonal kesim</button>
+                <button class="btn-secondary btn-small" onclick="loadPreset('midpoints')">Qirra o'rtalari</button>
+                <button class="btn-secondary btn-small" onclick="loadPreset('trace')">Izlar usuli (murakkab)</button>
+                <button class="btn-secondary btn-small" onclick="loadPreset('corner')">Uchburchak kesim</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Markaziy 3D Sahna -->
+    <div class="canvas-container" id="canvas-container">
+        <div class="hud-top" id="hud-message">
+            Ko'pyoq qirrasiga bosib 1-nuqta (<b>M</b>) ni belgilang
+        </div>
+        <div id="labels-layer"></div>
+        <div class="hud-bottom">
+            <div class="legend">
+                <div class="legend-item"><span class="dot" style="background:#ef4444;"></span> Tanlangan nuqtalar (M, N, P)</div>
+                <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span> Ichki kesim yuzasi</div>
+                <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Izlar / yordamchi chiziqlar</div>
+            </div>
+            <div class="view-buttons">
+                <button class="btn-secondary btn-small" onclick="resetCamera()">🎥 Rakursni tiklash</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- O'ng panel: Qoidalar va Bosqichma-bosqich tushuntirish -->
+    <div class="sidebar-right">
+        <div class="panel-section">
+            <div class="section-title">
+                <span>Yasash bosqichlari (Chizmada)</span>
+                <span id="step-indicator" style="color: var(--accent);">0 / 0</span>
+            </div>
+            <div id="steps-container">
+                <div class="step-box">
+                    <strong>Boshlash uchun yo'riqnoma:</strong>
+                    Ko'pyoq qirralaridan ixtiyoriy 3 ta nuqtani tanlang va <b>"Kesimni yaratish"</b> tugmasini bosing. Dastur kesim tekisligini quradi va chizmada yordamchi izlar bilan tushuntirib beradi.
+                </div>
+            </div>
+            <div class="step-controls" id="step-nav" style="display: none;">
+                <button class="btn-secondary btn-small" onclick="prevStep()">◀ Oldingi</button>
+                <button class="btn-secondary btn-small" onclick="nextStep()">Keyingi ▶</button>
+                <button class="btn-secondary btn-small" onclick="showAllSteps()">Barchasi</button>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Stereometriya Qoidalari</div>
+            <div class="rule-card" style="margin-bottom: 8px;">
+                <h4>1-qoida (Tekislik aksiomasi):</h4>
+                Bir to'g'ri chiziqda yotmagan ixtiyoriy uchta nuqta (M, N, P) orqali yagona kesim tekisligi o'tadi.
+            </div>
+            <div class="rule-card" style="margin-bottom: 8px;">
+                <h4>2-qoida (Bitta yoqdagi nuqtalar):</h4>
+                Agar kesim tekisligining ikkita nuqtasi ko'pyoqning bitta yog'ida yotsa, ularni tutashtiruvchi kesma shu yoqdagi <b>kesim izi</b> bo'ladi.
+            </div>
+            <div class="rule-card">
+                <h4>3-qoida (Izlar usuli va parallel yoqlar):</h4>
+                Agar ikki nuqta bitta yoqda yotmasa, bir yoqdagi izni shu yoq qirrasi davomi bilan kesishguncha cho'zamiz (yordamchi X nuqta hosil bo'ladi). Shuningdek, parallel yoqlarni kesim tekisligi parallel chiziqlar bo'ylab kesadi.
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. THREE.JS SAHNA VA KAMERA SOZLAMALARI
+    // ==========================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(4.5, 3.6, 5.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 15;
+
+    // Yorug'liklar
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+    dirLight.position.set(5, 10, 7);
+    scene.add(dirLight);
+
+    // Guruhlar
+    const polyGroup = new THREE.Group();
+    const userPointsGroup = new THREE.Group();
+    const sectionGroup = new THREE.Group();
+    const constructionGroup = new THREE.Group();
+    const hoverGroup = new THREE.Group();
+
+    scene.add(polyGroup);
+    scene.add(userPointsGroup);
+    scene.add(sectionGroup);
+    scene.add(constructionGroup);
+    scene.add(hoverGroup);
+
+    // Holat o'zgaruvchilari
+    let currentShapeKey = 'cube';
+    let currentShape = null;
+    let edgeHitboxes = [];
+    let selectedPoints = []; // { pos: THREE.Vector3, edgeIndex: number, label: 'M'|'N'|'P', desc: string }
+    let showConstruction = true;
+    let boardMode = false;
+    let htmlLabels = []; // { element, pos3D }
+    let currentStepIndex = 0;
+    let constructionSteps = [];
+
+    // Kursor ustidagi magnit nuqta indikatori
+    const hoverMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+    );
+    hoverMesh.visible = false;
+    hoverGroup.add(hoverMesh);
+
+    // ==========================================
+    // 2. KO'PYOQLAR GEOMETRIYASI BAZASI
+    // ==========================================
+    const POLYHEDRA = {
+        cube: {
+            name: "Kub",
+            vertices: [
+                { name: "A", pos: new THREE.Vector3(-1.2, -1.2,  1.2) },
+                { name: "B", pos: new THREE.Vector3( 1.2, -1.2,  1.2) },
+                { name: "C", pos: new THREE.Vector3( 1.2, -1.2, -1.2) },
+                { name: "D", pos: new THREE.Vector3(-1.2, -1.2, -1.2) },
+                { name: "A₁", pos: new THREE.Vector3(-1.2,  1.2,  1.2) },
+                { name: "B₁", pos: new THREE.Vector3( 1.2,  1.2,  1.2) },
+                { name: "C₁", pos: new THREE.Vector3( 1.2,  1.2, -1.2) },
+                { name: "D₁", pos: new THREE.Vector3(-1.2,  1.2, -1.2) }
+            ],
+            edges: [
+                [0,1],[1,2],[2,3],[3,0], // Pastki asos
+                [4,5],[5,6],[6,7],[7,4], // Yuqori asos
+                [0,4],[1,5],[2,6],[3,7]  // Yon qirralar
+            ],
+            faces: [
+                { name: "ABCD (pastki asos)", verts: [0,1,2,3] },
+                { name: "A₁B₁C₁D₁ (yuqori asos)", verts: [4,5,6,7] },
+                { name: "ABB₁A₁ (old yoq)", verts: [0,1,5,4] },
+                { name: "BCC₁B₁ (o'ng yoq)", verts: [1,2,6,5] },
+                { name: "CDD₁C₁ (orqa yoq)", verts: [2,3,7,6] },
+                { name: "DAA₁D₁ (chap yoq)", verts: [3,0,4,7] }
+            ]
+        },
+        prism4: {
+            name: "Parallelepiped",
+            vertices: [
+                { name: "A", pos: new THREE.Vector3(-1.5, -1.0,  1.0) },
+                { name: "B", pos: new THREE.Vector3( 1.5, -1.0,  1.0) },
+                { name: "C", pos: new THREE.Vector3( 1.5, -1.0, -1.0) },
+                { name: "D", pos: new THREE.Vector3(-1.5, -1.0, -1.0) },
+                { name: "A₁", pos: new THREE.Vector3(-1.5,  1.3,  1.0) },
+                { name: "B₁", pos: new THREE.Vector3( 1.5,  1.3,  1.0) },
+                { name: "C₁", pos: new THREE.Vector3( 1.5,  1.3, -1.0) },
+                { name: "D₁", pos: new THREE.Vector3(-1.5,  1.3, -1.0) }
+            ],
+            edges: [
+                [0,1],[1,2],[2,3],[3,0],
+                [4,5],[5,6],[6,7],[7,4],
+                [0,4],[1,5],[2,6],[3,7]
+            ],
+            faces: [
+                { name: "ABCD (pastki asos)", verts: [0,1,2,3] },
+                { name: "A₁B₁C₁D₁ (yuqori asos)", verts: [4,5,6,7] },
+                { name: "ABB₁A₁ (old yoq)", verts: [0,1,5,4] },
+                { name: "BCC₁B₁ (o'ng yoq)", verts: [1,2,6,5] },
+                { name: "CDD₁C₁ (orqa yoq)", verts: [2,3,7,6] },
+                { name: "DAA₁D₁ (chap yoq)", verts: [3,0,4,7] }
+            ]
+        },
+        prism3: {
+            name: "Uchburchakli prizma",
+            vertices: [
+                { name: "A", pos: new THREE.Vector3(-1.3, -1.2,  1.0) },
+                { name: "B", pos: new THREE.Vector3( 1.3, -1.2,  1.0) },
+                { name: "C", pos: new THREE.Vector3( 0.0, -1.2, -1.25) },
+                { name: "A₁", pos: new THREE.Vector3(-1.3,  1.3,  1.0) },
+                { name: "B₁", pos: new THREE.Vector3( 1.3,  1.3,  1.0) },
+                { name: "C₁", pos: new THREE.Vector3( 0.0,  1.3, -1.25) }
+            ],
+            edges: [
+                [0,1],[1,2],[2,0],
+                [3,4],[4,5],[5,3],
+                [0,3],[1,4],[2,5]
+            ],
+            faces: [
+                { name: "ABC (pastki asos)", verts: [0,1,2] },
+                { name: "A₁B₁C₁ (yuqori asos)", verts: [3,4,5] },
+                { name: "ABB₁A₁ (old yoq)", verts: [0,1,4,3] },
+                { name: "BCC₁B₁ (o'ng yoq)", verts: [1,2,5,4] },
+                { name: "CAA₁C₁ (chap yoq)", verts: [2,0,3,5] }
+            ]
+        },
+        pyramid4: {
+            name: "To'rtburchakli piramida",
+            vertices: [
+                { name: "A", pos: new THREE.Vector3(-1.4, -1.1,  1.4) },
+                { name: "B", pos: new THREE.Vector3( 1.4, -1.1,  1.4) },
+                { name: "C", pos: new THREE.Vector3( 1.4, -1.1, -1.4) },
+                { name: "D", pos: new THREE.Vector3(-1.4, -1.1, -1.4) },
+                { name: "S", pos: new THREE.Vector3( 0.0,  1.6,  0.0) }
+            ],
+            edges: [
+                [0,1],[1,2],[2,3],[3,0],
+                [0,4],[1,4],[2,4],[3,4]
+            ],
+            faces: [
+                { name: "ABCD (asos)", verts: [0,1,2,3] },
+                { name: "SAB (old yoq)", verts: [0,1,4] },
+                { name: "SBC (o'ng yoq)", verts: [1,2,4] },
+                { name: "SCD (orqa yoq)", verts: [2,3,4] },
+                { name: "SDA (chap yoq)", verts: [3,0,4] }
+            ]
+        },
+        pyramid3: {
+            name: "Tetraedr (Uchburchakli piramida)",
+            vertices: [
+                { name: "A", pos: new THREE.Vector3(-1.4, -1.0,  1.1) },
+                { name: "B", pos: new THREE.Vector3( 1.4, -1.0,  1.1) },
+                { name: "C", pos: new THREE.Vector3( 0.0, -1.0, -1.35) },
+                { name: "S", pos: new THREE.Vector3( 0.0,  1.6,  0.1) }
+            ],
+            edges: [
+                [0,1],[1,2],[2,0],
+                [0,3],[1,3],[2,3]
+            ],
+            faces: [
+                { name: "ABC (asos)", verts: [0,1,2] },
+                { name: "SAB (old yoq)", verts: [0,1,3] },
+                { name: "SBC (o'ng yoq)", verts: [1,2,3] },
+                { name: "SCA (chap yoq)", verts: [2,0,3] }
+            ]
+        }
+    };
+
+    // ==========================================
+    // 3. KO'PYOQNI CHIZISH VA INTERAKTIV QIRRALAR
+    // ==========================================
+    function clearGroup(group) {
+        while (group.children.length > 0) {
+            const obj = group.children[0];
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                else obj.material.dispose();
+            }
+            group.remove(obj);
+        }
+    }
+
+    function createLabel(text, pos3D, className = '') {
+        const div = document.createElement('div');
+        div.className = 'label-3d ' + className;
+        div.textContent = text;
+        labelsLayer.appendChild(div);
+        htmlLabels.push({ element: div, pos3D: pos3D.clone() });
+        return div;
+    }
+
+    function clearAllLabels() {
+        labelsLayer.innerHTML = '';
+        htmlLabels = [];
+    }
+
+    function renderPolyhedron(key) {
+        currentShapeKey = key;
+        currentShape = POLYHEDRA[key];
+        clearGroup(polyGroup);
+        clearGroup(userPointsGroup);
+        clearGroup(sectionGroup);
+        clearGroup(constructionGroup);
+        clearAllLabels();
+        edgeHitboxes = [];
+        selectedPoints = [];
+        constructionSteps = [];
+        updatePointUI();
+
+        const edgeColor = boardMode ? 0x1e293b : 0x94a3b8;
+        const faceColor = boardMode ? 0x3b82f6 : 0x38bdf8;
+
+        // Yarim shaffof yoqlar (ichki kesim yaqqol ko'rinishi uchun)
+        currentShape.faces.forEach(f => {
+            const geom = new THREE.BufferGeometry();
+            const pts = f.verts.map(idx => currentShape.vertices[idx].pos);
+            const verticesArr = [];
+            for (let i = 1; i < pts.length - 1; i++) {
+                verticesArr.push(pts[0].x, pts[0].y, pts[0].z);
+                verticesArr.push(pts[i].x, pts[i].y, pts[i].z);
+                verticesArr.push(pts[i+1].x, pts[i+1].y, pts[i+1].z);
+            }
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(verticesArr, 3));
+            geom.computeVertexNormals();
+            const mat = new THREE.MeshPhongMaterial({
+                color: faceColor,
+                transparent: true,
+                opacity: boardMode ? 0.08 : 0.09,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            polyGroup.add(new THREE.Mesh(geom, mat));
+        });
+
+        // Qirralar va bosish uchun ko'rinmas silindr hitboxlar
+        currentShape.edges.forEach((edge, idx) => {
+            const p1 = currentShape.vertices[edge[0]].pos;
+            const p2 = currentShape.vertices[edge[1]].pos;
+
+            // Ko'rinadigan qirra chizig'i
+            const lineGeom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const lineMat = new THREE.LineBasicMaterial({ color: edgeColor, linewidth: 2 });
+            polyGroup.add(new THREE.Line(lineGeom, lineMat));
+
+            // Raycasting uchun qalin ko'rinmas silindr
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+
+            const cylGeom = new THREE.CylinderGeometry(0.11, 0.11, len, 8);
+            const cylMat = new THREE.MeshBasicMaterial({ visible: false });
+            const cyl = new THREE.Mesh(cylGeom, cylMat);
+            cyl.position.copy(mid);
+            cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+            cyl.userData = { edgeIndex: idx, p1: p1, p2: p2 };
+            polyGroup.add(cyl);
+            edgeHitboxes.push(cyl);
+        });
+
+        // Ko'pyoq uchlari va harflari
+        currentShape.vertices.forEach(v => {
+            const dot = new THREE.Mesh(
+                new THREE.SphereGeometry(0.045, 12, 12),
+                new THREE.MeshBasicMaterial({ color: edgeColor })
+            );
+            dot.position.copy(v.pos);
+            polyGroup.add(dot);
+
+            const labelOffset = v.pos.clone().normalize().multiplyScalar(0.22);
+            createLabel(v.name, v.pos.clone().add(labelOffset));
+        });
+
+        document.getElementById('steps-container').innerHTML = `
+            <div class="step-box">
+                <strong>Boshlash uchun yo'riqnoma:</strong>
+                <b>${currentShape.name}</b> qirralaridan ixtiyoriy 3 ta nuqtani (M, N, P) tanlang va <b>"Kesimni yaratish"</b> tugmasini bosing.
+            </div>
+        `;
+        document.getElementById('step-nav').style.display = 'none';
+        document.getElementById('step-indicator').textContent = '0 / 0';
+    }
+
+    // ==========================================
+    // 4. QIRRALARDAN NUQTA TANLASH (MAGNIT BILAN)
+    // ==========================================
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function getSnappedPointOnEdge(intersectPoint, edgeData) {
+        const { p1, p2, edgeIndex } = edgeData;
+        const v1 = currentShape.vertices[currentShape.edges[edgeIndex][0]];
+        const v2 = currentShape.vertices[currentShape.edges[edgeIndex][1]];
+
+        const lineVec = new THREE.Vector3().subVectors(p2, p1);
+        const lenSq = lineVec.lengthSq();
+        let t = new THREE.Vector3().subVectors(intersectPoint, p1).dot(lineVec) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+
+        // Magnitlanish (qirra uchi yoki o'rtasiga)
+        let desc = `${v1.name}${v2.name} qirrada`;
+        if (t < 0.08) {
+            t = 0;
+            desc = `${v1.name} uchida`;
+        } else if (t > 0.92) {
+            t = 1;
+            desc = `${v2.name} uchida`;
+        } else if (Math.abs(t - 0.5) < 0.07) {
+            t = 0.5;
+            desc = `${v1.name}${v2.name} o'rtasida`;
+        } else {
+            desc = `${v1.name}${v2.name} qirrada (${Math.round(t*100)}%)`;
+        }
+
+        const snappedPos = new THREE.Vector3().copy(p1).addScaledVector(lineVec, t);
+        return { pos: snappedPos, edgeIndex, t, desc };
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+        if (selectedPoints.length >= 3) {
+            hoverMesh.visible = false;
+            return;
+        }
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(edgeHitboxes);
+
+        if (intersects.length > 0) {
+            const hit = intersects[0];
+            const snap = getSnappedPointOnEdge(hit.point, hit.object.userData);
+            hoverMesh.position.copy(snap.pos);
+            hoverMesh.visible = true;
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            hoverMesh.visible = false;
+            renderer.domElement.style.cursor = 'grab';
+        }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+        // Kamera aylantirilgan bo'lsa nuqta qo'yilmasin
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 6 || selectedPoints.length >= 3) return;
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(edgeHitboxes);
+
+        if (intersects.length > 0) {
+            const snap = getSnappedPointOnEdge(intersects[0].point, intersects[0].object.userData);
+
+            // Bir xil nuqtani qayta tanlashni oldini olish
+            const duplicate = selectedPoints.some(p => p.pos.distanceTo(snap.pos) < 0.05);
+            if (duplicate) return;
+
+            const labels = ['M', 'N', 'P'];
+            const label = labels[selectedPoints.length];
+
+            selectedPoints.push({
+                pos: snap.pos,
+                edgeIndex: snap.edgeIndex,
+                label: label,
+                desc: snap.desc
+            });
+
+            drawUserPoints();
+            updatePointUI();
+        }
+    });
+
+    function drawUserPoints() {
+        clearGroup(userPointsGroup);
+        // Eski M, N, P yorliqlarini tozalash
+        htmlLabels = htmlLabels.filter(item => {
+            if (item.element.classList.contains('user-pt')) {
+                item.element.remove();
+                return false;
+            }
+            return true;
+        });
+
+        selectedPoints.forEach(pt => {
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.095, 20, 20),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            sphere.position.copy(pt.pos);
+            userPointsGroup.add(sphere);
+
+            // Tashqi halqa
+            const ring = new THREE.Mesh(
+                new THREE.SphereGeometry(0.135, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.45 })
+            );
+            ring.position.copy(pt.pos);
+            userPointsGroup.add(ring);
+
+            createLabel(pt.label, pt.pos.clone().add(new THREE.Vector3(0, 0.22, 0)), 'user-pt');
+        });
+    }
+
+    function updatePointUI() {
+        const names = ['M', 'N', 'P'];
+        document.getElementById('pt-counter').textContent = `${selectedPoints.length} / 3`;
+
+        for (let i = 0; i < 3; i++) {
+            const badge = document.getElementById(`badge-${i}`);
+            const desc = document.getElementById(`pt-desc-${i}`);
+            badge.className = 'point-badge';
+
+            if (selectedPoints[i]) {
+                badge.classList.add('active');
+                desc.textContent = selectedPoints[i].desc;
+            } else if (i === selectedPoints.length) {
+                badge.classList.add('next');
+                desc.textContent = "Qirradan tanlang...";
+            } else {
+                desc.textContent = "Kutilmoqda...";
+            }
+        }
+
+        const btnCreate = document.getElementById('btn-create-section');
+        const hud = document.getElementById('hud-message');
+
+        if (selectedPoints.length < 3) {
+            btnCreate.disabled = true;
+            hud.innerHTML = `Ko'pyoq qirrasiga bosib <b>${names[selectedPoints.length]}</b> nuqtani belgilang (${selectedPoints.length}/3)`;
+        } else {
+            btnCreate.disabled = false;
+            hoverMesh.visible = false;
+            hud.innerHTML = `3 ta nuqta (<b>M, N, P</b>) tanlandi! Endi <b>"Kesimni yaratish"</b> tugmasini bosing`;
+        }
+    }
+
+    function undoPoint() {
+        if (selectedPoints.length === 0) return;
+        selectedPoints.pop();
+        clearGroup(sectionGroup);
+        clearGroup(constructionGroup);
+        drawUserPoints();
+        updatePointUI();
+    }
+
+    function resetPoints() {
+        renderPolyhedron(currentShapeKey);
+    }
+
+    // ==========================================
+    // 5. TEKISLIK VA ICHKI KESIM ALGORITMI
+    // ==========================================
+    function buildSection() {
+        if (selectedPoints.length < 3) return;
+
+        const A = selectedPoints[0].pos;
+        const B = selectedPoints[1].pos;
+        const C = selectedPoints[2].pos;
+
+        // Tekislik normal vektori: (B - A) x (C - A)
+        const v1 = new THREE.Vector3().subVectors(B, A);
+        const v2 = new THREE.Vector3().subVectors(C, A);
+        const normal = new THREE.Vector3().crossVectors(v1, v2);
+
+        if (normal.length() < 1e-4) {
+            alert("Tanlangan uchta nuqta bitta to'g'ri chiziqda yotibdi! Tekislik hosil bo'lishi uchun bir to'g'ri chiziqda yotmagan nuqtalarni tanlang.");
+            return;
+        }
+        normal.normalize();
+        const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, A);
+
+        // Ko'pyoqning barcha qirralarini kesim tekisligi bilan kesishish nuqtalarini topish
+        const intersectionPts = [];
+        const EPS = 1e-4;
+
+        currentShape.edges.forEach((edge, edgeIdx) => {
+            const p1 = currentShape.vertices[edge[0]].pos;
+            const p2 = currentShape.vertices[edge[1]].pos;
+            const d1 = plane.distanceToPoint(p1);
+            const d2 = plane.distanceToPoint(p2);
+
+            if (Math.abs(d1) < EPS && Math.abs(d2) < EPS) {
+                // Butun qirra tekislikda yotadi
+                addUniqueIntersection(intersectionPts, p1, edgeIdx);
+                addUniqueIntersection(intersectionPts, p2, edgeIdx);
+            } else if (Math.abs(d1) < EPS) {
+                addUniqueIntersection(intersectionPts, p1, edgeIdx);
+            } else if (Math.abs(d2) < EPS) {
+                addUniqueIntersection(intersectionPts, p2, edgeIdx);
+            } else if (d1 * d2 < 0) {
+                // Qirra tekislikni kesib o'tadi
+                const t = Math.abs(d1) / (Math.abs(d1) + Math.abs(d2));
+                const hit = new THREE.Vector3().lerpVectors(p1, p2, t);
+                addUniqueIntersection(intersectionPts, hit, edgeIdx);
+            }
+        });
+
+        if (intersectionPts.length < 3) {
+            alert("Tanlangan nuqtalar ko'pyoqning tashqi chegarasida yotibdi va ichki kesim hosil qilmadi.");
+            return;
+        }
+
+        // Kesim ko'pburchagi uchlarini soat strelkasi bo'yicha tartiblash
+        const centroid = new THREE.Vector3();
+        intersectionPts.forEach(p => centroid.add(p.pos));
+        centroid.divideScalar(intersectionPts.length);
+
+        const refVec = new THREE.Vector3().subVectors(intersectionPts[0].pos, centroid).normalize();
+        const tangentVec = new THREE.Vector3().crossVectors(normal, refVec).normalize();
+
+        intersectionPts.sort((a, b) => {
+            const va = new THREE.Vector3().subVectors(a.pos, centroid);
+            const vb = new THREE.Vector3().subVectors(b.pos, centroid);
+            const angA = Math.atan2(va.dot(tangentVec), va.dot(refVec));
+            const angB = Math.atan2(vb.dot(tangentVec), vb.dot(refVec));
+            return angA - angB;
+        });
+
+        // Kesim ko'pburchagini yorqin, fondan ajralib turuvchi rangda chizish
+        renderSectionPolygon(intersectionPts.map(i => i.pos), normal);
+
+        // Chizmada yordamchi izlar va bosqichma-bosqich tushuntirishni yaratish
+        generateStepByStepExplanation(plane, intersectionPts);
+
+        document.getElementById('hud-message').innerHTML =
+            `✅ <b>${intersectionPts.length}-burchakli</b> ichki kesim hosil qilindi! O'ng panelda yasash usulini ko'ring.`;
+    }
+
+    function addUniqueIntersection(list, pos, edgeIdx) {
+        if (!list.some(item => item.pos.distanceTo(pos) < 1e-3)) {
+            list.push({ pos: pos.clone(), edgeIdx });
+        }
+    }
+
+    function renderSectionPolygon(points, normal) {
+        clearGroup(sectionGroup);
+
+        // 1. Ichki yuzani bo'yash (fondan keskin farq qiluvchi yorqin to'q sariq/oltin rang)
+        const geom = new THREE.BufferGeometry();
+        const verts = [];
+        for (let i = 1; i < points.length - 1; i++) {
+            verts.push(points[0].x, points[0].y, points[0].z);
+            verts.push(points[i].x, points[i].y, points[i].z);
+            verts.push(points[i+1].x, points[i+1].y, points[i+1].z);
+        }
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geom.computeVertexNormals();
+
+        const fillMat = new THREE.MeshPhongMaterial({
+            color: 0xf59e0b,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.35,
+            transparent: true,
+            opacity: 0.78,
+            side: THREE.DoubleSide
+        });
+        sectionGroup.add(new THREE.Mesh(geom, fillMat));
+
+        // 2. Kesim kontur chiziqlari (qalin chiziq)
+        const loopPts = [...points, points[0]];
+        const lineGeom = new THREE.BufferGeometry().setFromPoints(loopPts);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xfef08a, linewidth: 3 });
+        sectionGroup.add(new THREE.Line(lineGeom, lineMat));
+
+        // 3. Kesimning yangi hosil bo'lgan uchlari (M, N, P dan tashqari)
+        points.forEach(pt => {
+            const isUserPt = selectedPoints.some(u => u.pos.distanceTo(pt) < 0.05);
+            if (!isUserPt) {
+                const dot = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.075, 16, 16),
+                    new THREE.MeshBasicMaterial({ color: 0x10b981 })
+                );
+                dot.position.copy(pt);
+                sectionGroup.add(dot);
+            }
+        });
+    }
+
+    // ==========================================
+    // 6. CHIZMADA VA QOIDALARDA TUSHUNTIRISH
+    // ==========================================
+    function generateStepByStepExplanation(plane, sectionPts) {
+        clearGroup(constructionGroup);
+        htmlLabels = htmlLabels.filter(item => {
+            if (item.element.classList.contains('aux-pt')) {
+                item.element.remove();
+                return false;
+            }
+            return true;
+        });
+
+        constructionSteps = [];
+        const M = selectedPoints[0];
+        const N = selectedPoints[1];
+        const P = selectedPoints[2];
+
+        // 1-bosqich: Berilgan nuqtalar tahlili
+        constructionSteps.push({
+            title: "1-bosqich: Berilgan 3 ta nuqtani aniqlash",
+            text: `Kesim tekisligi uchta nuqta orqali o'tadi: <b>M</b> (${M.desc}), <b>N</b> (${N.desc}) va <b>P</b> (${P.desc}). Tekislik aksiomasiga ko'ra, bu nuqtalar yagona kesim tekisligini aniqlaydi.`,
+            visuals: []
+        });
+
+        // Bitta yoqda yotgan nuqtalar juftligini topish
+        const pairs = [
+            { p1: M, p2: N, name: "MN" },
+            { p1: N, p2: P, name: "NP" },
+            { p1: M, p2: P, name: "MP" }
+        ];
+
+        const coplanarPairs = [];
+        pairs.forEach(pair => {
+            const sharedFace = currentShape.faces.find(f =>
+                isPointOnFace(pair.p1.pos, f) && isPointOnFace(pair.p2.pos, f)
+            );
+            if (sharedFace) {
+                coplanarPairs.push({ ...pair, face: sharedFace });
+            }
+        });
+
+        // 2-bosqich: Bitta yoqda yotuvchi nuqtalarni tutashtirish
+        const step2Visuals = [];
+        if (coplanarPairs.length > 0) {
+            const descList = coplanarPairs.map(cp =>
+                `<b>${cp.name}</b> kesma — <i>${cp.face.name}</i> yog'ida yotadi`
+            ).join("; ");
+
+            coplanarPairs.forEach(cp => {
+                step2Visuals.push({ type: 'trace', p1: cp.p1.pos, p2: cp.p2.pos });
+            });
+
+            constructionSteps.push({
+                title: "2-bosqich: Bitta yoqdagi nuqtalarni tutashtirish",
+                text: `2-qoidaga ko'ra bir yoqda yotgan nuqtalarni to'g'ri chiziq bilan tutashtiramiz: ${descList}. Bular kesimning dastlabki tomonlaridir.`,
+                visuals: step2Visuals
+            });
+        } else {
+            constructionSteps.push({
+                title: "2-bosqich: Izlar usulini qo'llash",
+                text: `Berilgan nuqtalarning hech biri bitta yoqda juft bo'lib yotmaydi. Shuning uchun yordamchi tekisliklar va asos tekisligi bilan kesishish izlarini quramiz.`,
+                visuals: []
+            });
+        }
+
+        // 3-bosqich: Izlar usuli (yordamchi kesishish nuqtalari)
+        const step3Visuals = [];
+        let traceExplanation = "";
+        let auxCount = 1;
+
+        if (coplanarPairs.length > 0) {
+            const mainTrace = coplanarPairs[0];
+            const traceDir = new THREE.Vector3().subVectors(mainTrace.p2.pos, mainTrace.p1.pos).normalize();
+
+            // Shu yoqning boshqa qirralari davomi bilan kesishishini tekshirish
+            mainTrace.face.verts.forEach((vIdx, i) => {
+                const nextVIdx = mainTrace.face.verts[(i + 1) % mainTrace.face.verts.length];
+                const e1 = currentShape.vertices[vIdx].pos;
+                const e2 = currentShape.vertices[nextVIdx].pos;
+                const inter = intersectLines3D(mainTrace.p1.pos, traceDir, e1, new THREE.Vector3().subVectors(e2, e1).normalize());
+
+                if (inter && inter.distanceTo(mainTrace.p1.pos) > 0.15 && inter.distanceTo(mainTrace.p2.pos) > 0.15 && inter.length() < 4.5) {
+                    const auxName = `X${auxCount++}`;
+                    step3Visuals.push({ type: 'dashed', p1: mainTrace.p2.pos, p2: inter });
+                    step3Visuals.push({ type: 'dashed', p1: e2, p2: inter });
+                    step3Visuals.push({ type: 'auxPoint', pos: inter, label: auxName });
+                    traceExplanation += `<b>${mainTrace.name}</b> to'g'ri chiziqni <i>${currentShape.vertices[vIdx].name}${currentShape.vertices[nextVIdx].name}</i> qirrasi davomi bilan kesishguncha cho'zib, yordamchi <b>${auxName}</b> nuqtani hosil qilamiz. `;
+                }
+            });
+        }
+
+        if (traceExplanation === "") {
+            traceExplanation = `Parallel yoqlar xossasiga ko'ra, qarama-qarshi yoqlarda kesim chiziqlari o'zaro parallel ravishda o'tkaziladi va qolgan qirralar bilan kesishish nuqtalari belgilanadi.`;
+        }
+
+        constructionSteps.push({
+            title: "3-bosqich: Yordamchi izlar va qirralarni kesish",
+            text: traceExplanation,
+            visuals: step3Visuals
+        });
+
+        // 4-bosqich: Yakuniy kesim ko'pburchagi
+        constructionSteps.push({
+            title: `4-bosqich: Yakuniy ${sectionPts.length}-burchakli kesim`,
+            text: `Ko'pyoq yoqlarida hosil bo'lgan barcha iz kesmalarini ketma-ket tutashtirib, to'q sariq rangda bo'yalgan yopiq <b>${sectionPts.length}-burchakli ichki kesim</b>ni olamiz.`,
+            visuals: [...step2Visuals, ...step3Visuals]
+        });
+
+        currentStepIndex = constructionSteps.length - 1;
+        renderStepUI();
+    }
+
+    function isPointOnFace(pt, face) {
+        const p0 = currentShape.vertices[face.verts[0]].pos;
+        const p1 = currentShape.vertices[face.verts[1]].pos;
+        const p2 = currentShape.vertices[face.verts[2]].pos;
+        const normal = new THREE.Vector3().crossVectors(
+            new THREE.Vector3().subVectors(p1, p0),
+            new THREE.Vector3().subVectors(p2, p0)
+        ).normalize();
+        const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, p0);
+        return Math.abs(plane.distanceToPoint(pt)) < 1e-3;
+    }
+
+    function intersectLines3D(p1, d1, p2, d2) {
+        const cross = new THREE.Vector3().crossVectors(d1, d2);
+        const denom = cross.lengthSq();
+        if (denom < 1e-5) return null; // Parallel
+        const diff = new THREE.Vector3().subVectors(p2, p1);
+        const t = new THREE.Vector3().crossVectors(diff, d2).dot(cross) / denom;
+        const inter1 = new THREE.Vector3().copy(p1).addScaledVector(d1, t);
+        const s = new THREE.Vector3().crossVectors(diff, d1).dot(cross) / denom;
+        const inter2 = new THREE.Vector3().copy(p2).addScaledVector(d2, s);
+        if (inter1.distanceTo(inter2) < 1e-2) return inter1;
+        return null;
+    }
+
+    function renderStepUI() {
+        const containerEl = document.getElementById('steps-container');
+        const navEl = document.getElementById('step-nav');
+        const indEl = document.getElementById('step-indicator');
+
+        if (constructionSteps.length === 0) return;
+
+        navEl.style.display = 'flex';
+        indEl.textContent = `${currentStepIndex + 1} / ${constructionSteps.length}`;
+
+        containerEl.innerHTML = '';
+        constructionSteps.forEach((st, idx) => {
+            const div = document.createElement('div');
+            div.className = 'step-box' + (idx === currentStepIndex ? ' highlight' : '');
+            div.style.cursor = 'pointer';
+            div.onclick = () => { currentStepIndex = idx; renderStepUI(); };
+            div.innerHTML = `<strong>${st.title}</strong>${st.text}`;
+            containerEl.appendChild(div);
+        });
+
+        // Chizmadagi yordamchi vizuallarni yangilash
+        drawConstructionVisuals(constructionSteps[currentStepIndex].visuals);
+    }
+
+    function drawConstructionVisuals(visuals) {
+        clearGroup(constructionGroup);
+        htmlLabels = htmlLabels.filter(item => {
+            if (item.element.classList.contains('aux-pt')) {
+                item.element.remove();
+                return false;
+            }
+            return true;
+        });
+
+        if (!showConstruction || !visuals) return;
+
+        visuals.forEach(v => {
+            if (v.type === 'trace') {
+                const geom = new THREE.BufferGeometry().setFromPoints([v.p1, v.p2]);
+                const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 3 });
+                constructionGroup.add(new THREE.Line(geom, mat));
+            } else if (v.type === 'dashed') {
+                const geom = new THREE.BufferGeometry().setFromPoints([v.p1, v.p2]);
+                const mat = new THREE.LineDashedMaterial({
+                    color: 0x38bdf8,
+                    dashSize: 0.14,
+                    gapSize: 0.08
+                });
+                const line = new THREE.Line(geom, mat);
+                line.computeLineDistances();
+                constructionGroup.add(line);
+            } else if (v.type === 'auxPoint') {
+                const dot = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.07, 14, 14),
+                    new THREE.MeshBasicMaterial({ color: 0x0284c7 })
+                );
+                dot.position.copy(v.pos);
+                constructionGroup.add(dot);
+                createLabel(v.label, v.pos.clone().add(new THREE.Vector3(0, 0.18, 0)), 'aux-pt');
+            }
+        });
+    }
+
+    function prevStep() {
+        if (currentStepIndex > 0) {
+            currentStepIndex--;
+            renderStepUI();
+        }
+    }
+
+    function nextStep() {
+        if (currentStepIndex < constructionSteps.length - 1) {
+            currentStepIndex++;
+            renderStepUI();
+        }
+    }
+
+    function showAllSteps() {
+        currentStepIndex = constructionSteps.length - 1;
+        renderStepUI();
+    }
+
+    // ==========================================
+    // 7. TAYYOR MISOLLAR VA DOSKA REJIMI
+    // ==========================================
+    function loadPreset(type) {
+        if (type === 'diagonal') {
+            document.getElementById('polyhedron-select').value = 'cube';
+            renderPolyhedron('cube');
+            setPresetPoints([
+                { edgeIdx: 0, t: 0, label: 'M' },   // A uchi
+                { edgeIdx: 1, t: 1, label: 'N' },   // C uchi
+                { edgeIdx: 10, t: 1, label: 'P' }   // C1 uchi
+            ]);
+        } else if (type === 'midpoints') {
+            document.getElementById('polyhedron-select').value = 'cube';
+            renderPolyhedron('cube');
+            setPresetPoints([
+                { edgeIdx: 0, t: 0.5, label: 'M' }, // AB o'rtasi
+                { edgeIdx: 1, t: 0.5, label: 'N' }, // BC o'rtasi
+                { edgeIdx: 9, t: 0.5, label: 'P' }  // BB1 o'rtasi
+            ]);
+        } else if (type === 'trace') {
+            document.getElementById('polyhedron-select').value = 'pyramid4';
+            renderPolyhedron('pyramid4');
+            setPresetPoints([
+                { edgeIdx: 4, t: 0.45, label: 'M' }, // SA qirrada
+                { edgeIdx: 5, t: 0.65, label: 'N' }, // SB qirrada
+                { edgeIdx: 2, t: 0.5, label: 'P' }   // CD asos qirrada
+            ]);
+        } else if (type === 'corner') {
+            document.getElementById('polyhedron-select').value = 'pyramid3';
+            renderPolyhedron('pyramid3');
+            setPresetPoints([
+                { edgeIdx: 3, t: 0.5, label: 'M' }, // SA o'rtasi
+                { edgeIdx: 4, t: 0.5, label: 'N' }, // SB o'rtasi
+                { edgeIdx: 5, t: 0.5, label: 'P' }  // SC o'rtasi
+            ]);
+        }
+        buildSection();
+    }
+
+    function setPresetPoints(items) {
+        selectedPoints = items.map(it => {
+            const edge = currentShape.edges[it.edgeIdx];
+            const v1 = currentShape.vertices[edge[0]];
+            const v2 = currentShape.vertices[edge[1]];
+            const pos = new THREE.Vector3().lerpVectors(v1.pos, v2.pos, it.t);
+            let desc = `${v1.name}${v2.name} qirrada`;
+            if (it.t === 0) desc = `${v1.name} uchida`;
+            else if (it.t === 1) desc = `${v2.name} uchida`;
+            else if (it.t === 0.5) desc = `${v1.name}${v2.name} o'rtasida`;
+            return { pos, edgeIndex: it.edgeIdx, label: it.label, desc };
+        });
+        drawUserPoints();
+        updatePointUI();
+    }
+
+    function changePolyhedron() {
+        const val = document.getElementById('polyhedron-select').value;
+        renderPolyhedron(val);
+    }
+
+    function toggleConstructionLines() {
+        showConstruction = !showConstruction;
+        const btn = document.getElementById('btn-toggle-lines');
+        btn.textContent = `Yordamchi chiziqlar: ${showConstruction ? 'YOQILGAN' : "O'CHIRILGAN"}`;
+        if (constructionSteps.length > 0) {
+            drawConstructionVisuals(constructionSteps[currentStepIndex].visuals);
+        }
+    }
+
+    function toggleBoardMode() {
+        boardMode = !boardMode;
+        document.body.classList.toggle('board-mode', boardMode);
+        const btn = document.getElementById('btn-board-mode');
+        btn.textContent = boardMode ? '🌙 Tungi rejim' : '☀️ Doska rejimi';
+
+        // Shakl ranglarini yangilash
+        const savedPts = [...selectedPoints];
+        const hadSection = sectionGroup.children.length > 0;
+        renderPolyhedron(currentShapeKey);
+        selectedPoints = savedPts;
+        drawUserPoints();
+        updatePointUI();
+        if (hadSection) buildSection();
+    }
+
+    function resetCamera() {
+        camera.position.set(4.5, 3.6, 5.2);
+        controls.target.set(0, 0, 0);
+        controls.update();
+    }
+
+    // ==========================================
+    // 8. ANIMATSIYA VA 3D YORLIQLARNI YANGILASH
+    // ==========================================
+    function updateLabelsPosition() {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        htmlLabels.forEach(item => {
+            const proj = item.pos3D.clone().project(camera);
+            if (proj.z > 1) {
+                item.element.style.display = 'none';
+            } else {
+                item.element.style.display = 'block';
+                const x = (proj.x * 0.5 + 0.5) * width;
+                const y = (-(proj.y * 0.5) + 0.5) * height;
+                item.element.style.left = `${x}px`;
+                item.element.style.top = `${y}px`;
+            }
+        });
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        updateLabelsPosition();
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // Dastlabki ishga tushirish
+    renderPolyhedron('cube');
+    animate();
+</script>
+</body>
+</html>
